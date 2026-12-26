@@ -1,0 +1,416 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>River Crossing</title>
+<style>
+:root {
+  --ink: #20365c; --sun: #ffd02e; --tomato: #d93a2b; --cream: #fffaf0;
+  --sky: #a5e4ff; --grass: #7fd858; --river: #35b3ee;
+}
+* { box-sizing: border-box; }
+[hidden] { display: none !important; }
+body {
+  margin: 0; min-height: 100vh; color: var(--ink); background: var(--cream);
+  font: 600 18px/1.4 ui-rounded, "Nunito", "Quicksand", "Baloo 2", "Trebuchet MS", system-ui, sans-serif;
+}
+main { max-width: 1040px; margin: 0 auto; padding: 16px; }
+button { font: inherit; color: inherit; cursor: pointer; }
+button:focus-visible { outline: 4px solid var(--ink); outline-offset: 3px; }
+
+header { display: flex; flex-wrap: wrap; gap: 10px 20px; align-items: center; justify-content: space-between; }
+h1 { margin: 0; font-size: clamp(28px, 5vw, 42px); font-weight: 900; line-height: 1.1; }
+.levels { display: flex; gap: 8px; flex-wrap: wrap; }
+.levels button { border: 3px solid var(--ink); background: #fff; border-radius: 999px; padding: 6px 16px; }
+.levels button[aria-pressed="true"] { background: var(--sun); }
+
+#story { margin: 12px 0 8px; max-width: 62ch; }
+#rules { list-style: none; display: flex; flex-wrap: wrap; gap: 8px; margin: 0 0 12px; padding: 0; }
+#rules li {
+  display: flex; align-items: center; gap: 6px; background: #ffe3dc; border-radius: 14px;
+  padding: 4px 14px 4px 8px; font-size: 16px;
+}
+#lead { display: none; }
+#rules svg { width: 38px; height: 38px; flex: none; }
+
+#stage {
+  position: relative; height: clamp(380px, 56vh, 540px); overflow: hidden;
+  border: 4px solid var(--ink); border-radius: 26px; background: var(--sky);
+}
+#scene { position: absolute; inset: 0; width: 100%; height: 100%; }
+.sun { position: absolute; top: 18px; left: 47%; width: 68px; height: 68px; border-radius: 50%; background: var(--sun); box-shadow: 0 0 0 12px #ffe98a; }
+.cloud { position: absolute; width: 90px; height: 28px; border-radius: 30px; background: #fff; animation: drift 14s ease-in-out infinite alternate; }
+.cloud::before { content: ""; position: absolute; left: 20px; top: -20px; width: 44px; height: 44px; border-radius: 50%; background: #fff; }
+@keyframes drift { to { transform: translateX(36px); } }
+.sign { position: absolute; top: 25%; z-index: 1; background: #fff; border: 3px solid var(--ink); border-radius: 10px; padding: 0 10px; font-size: 15px; }
+.sign.start { left: 3%; } .sign.home { right: 3%; background: var(--sun); }
+
+.token, #boat { position: absolute; left: 0; top: 0; transition: transform var(--dur, 350ms) ease-in-out; }
+.token { width: var(--s); padding: 0; border: 0; background: none; z-index: 3; text-align: center; border-radius: 16px; }
+.token svg { display: block; width: 100%; height: var(--s); transition: scale .15s; }
+button.token:hover svg { scale: 1.08; }
+.token span { display: inline-block; background: #fff; border-radius: 8px; padding: 0 7px; font-size: clamp(11px, calc(var(--s) * .17), 16px); }
+.token.aboard { z-index: 4; }
+.token.aboard span { visibility: hidden; }
+.token.away { cursor: default; }
+.token.hint svg { animation: jump .5s ease-in-out infinite alternate; }
+@keyframes jump { to { transform: translateY(-12px); } }
+.token.trouble svg { animation: shake .12s linear infinite alternate; }
+@keyframes shake { from { transform: rotate(-7deg); } to { transform: rotate(7deg); } }
+#boat { z-index: 5; pointer-events: none; }
+#boat svg { display: block; width: 100%; height: 100%; }
+
+.controls { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; margin-top: 14px; }
+.btn { border: 3px solid var(--ink); border-radius: 16px; background: #fff; padding: 10px 18px; }
+.btn:hover { background: #eaf8ff; }
+.btn.main { background: var(--sun); font-size: 22px; font-weight: 900; padding: 12px 30px; }
+.btn.main:hover { background: #ffdd66; }
+.btn:disabled { opacity: .5; cursor: default; }
+#trips { margin-left: auto; }
+#say { min-height: 2.8em; margin: 12px 0 0; font-size: 20px; }
+
+dialog {
+  color: var(--ink); border: 4px solid var(--ink); border-radius: 26px; background: #fff;
+  padding: 24px; width: min(460px, calc(100vw - 32px)); text-align: center;
+}
+dialog::backdrop { background: rgb(32 54 92 / .45); }
+dialog h2 { margin: 6px 0; font-size: 32px; font-weight: 900; line-height: 1.15; }
+#pics { display: flex; justify-content: center; }
+#pics svg { width: 92px; height: 92px; }
+#why { background: #e9f9df; border-radius: 16px; padding: 12px 16px; text-align: left; }
+.oops #why { background: #ffe3dc; }
+.row { display: flex; flex-wrap: wrap; justify-content: center; gap: 10px; }
+.bit { position: absolute; top: -20px; width: 12px; height: 18px; z-index: 9; border-radius: 3px; animation: fall 2.6s linear forwards; }
+@keyframes fall { to { transform: translateY(600px) rotate(720deg); } }
+
+@media (max-width: 560px) {
+  main { padding: 10px; }
+  .levels { gap: 5px; } .levels button { font-size: 14px; padding: 6px 9px; }
+  #story { font-size: 16px; margin: 8px 0 4px; }
+  #lead { display: block; margin: 0 0 4px; font-size: 15px; }
+  #rules { gap: 6px; margin-bottom: 8px; } #rules li { padding: 3px 7px; gap: 2px; } #rules svg { width: 30px; height: 30px; }
+  #rules span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+  #stage { height: 330px; }
+  .sun { width: 48px; height: 48px; }
+  .controls { gap: 8px; margin-top: 10px; } .btn { padding: 8px 12px; font-size: 16px; } .btn.main { width: 100%; }
+  #trips { margin-left: 0; }
+}
+@media (prefers-reduced-motion: reduce) { *, *::before { animation: none !important; transition: none !important; } .bit { display: none; } }
+</style>
+</head>
+<body>
+<main>
+  <header>
+    <h1>River Crossing</h1>
+    <nav class="levels" id="levels" aria-label="Levels"></nav>
+  </header>
+  <p id="story"></p>
+  <p id="lead">Don't leave these alone together:</p>
+  <ul id="rules" aria-label="Who can't be left alone together"></ul>
+
+  <div id="stage">
+    <div class="sun"></div>
+    <div class="cloud" style="left:12%;top:46px"></div>
+    <div class="cloud" style="left:72%;top:36px"></div>
+    <svg id="scene" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true">
+      <path d="M0 40 Q18 22 38 38 T72 36 T100 34 V100 H0Z" fill="#58bd6b"/>
+      <rect y="38" width="100" height="62" fill="#7fd858"/>
+      <path d="M28 38 Q23 55 26 70 T24 100 H76 Q72 84 74.500 70 T72 38Z" fill="#f6dc93"/>
+      <path d="M29.500 38 Q24.500 55 27.500 70 T25.500 100 H74.500 Q70.500 84 73 70 T70.500 38Z" fill="#35b3ee"/>
+      <g fill="none" stroke="#a5e4ff" stroke-width="3" stroke-linecap="round">
+        <path vector-effect="non-scaling-stroke" d="M36 47q2-2 4 0t4 0M57 52q2-2 4 0t4 0M33 90q2-2 4 0t4 0M55 94q2-2 4 0t4 0"/>
+      </g>
+    </svg>
+    <div class="sign start">Start</div>
+    <div class="sign home">Home</div>
+    <div id="boat" aria-hidden="true">
+      <svg viewBox="0 0 200 60" preserveAspectRatio="none">
+        <path d="M4 6H196Q186 56 150 56H50Q14 56 4 6Z" fill="#f2603f" stroke="#20365c" stroke-width="5" stroke-linejoin="round"/>
+        <path d="M14 24H186" stroke="#ffd02e" stroke-width="8"/>
+      </svg>
+    </div>
+  </div>
+
+  <div class="controls">
+    <button class="btn main" id="go">Row across!</button>
+    <button class="btn" id="hint">Hint</button>
+    <button class="btn" id="undo">Undo</button>
+    <button class="btn" id="reset">Start over</button>
+    <button class="btn" id="sound" aria-pressed="false">Sound: off</button>
+    <span id="trips"></span>
+  </div>
+  <p id="say" role="status"></p>
+</main>
+
+<dialog id="dlg" aria-labelledby="dTitle">
+  <div id="pics"></div>
+  <h2 id="dTitle"></h2>
+  <p id="dText"></p>
+  <p id="why"></p>
+  <div class="row"><button class="btn main" id="dMain"></button><button class="btn" id="dAlt"></button></div>
+</dialog>
+
+<script>
+"use strict";
+/* ---------- Pictures ---------- */
+const eyes = (y = 50, a = 37, b = 63) =>
+  `<circle cx="${a}" cy="${y}" r="5" fill="#20365c"/><circle cx="${b}" cy="${y}" r="5" fill="#20365c"/>
+   <circle cx="${a + 1.5}" cy="${y - 2}" r="1.700" fill="#fff"/><circle cx="${b + 1.5}" cy="${y - 2}" r="1.700" fill="#fff"/>`;
+const smile = y => `<path d="M42 ${y}q8 8 16 0" fill="none" stroke="#20365c" stroke-width="3" stroke-linecap="round"/>`;
+const ART = {
+  farmer: `<path d="M20 100q0-26 30-26t30 26z" fill="#3b7de0"/><circle cx="50" cy="52" r="25" fill="#ffd0a3"/>
+    <circle cx="33" cy="60" r="5" fill="#ff9d8a"/><circle cx="67" cy="60" r="5" fill="#ff9d8a"/>${eyes(52, 41, 59)}${smile(62)}
+    <ellipse cx="50" cy="34" rx="42" ry="9" fill="#f0b429"/><path d="M28 33q2-25 22-25t22 25z" fill="#ffd02e"/><path d="M28 32q22 7 44 0v-6q-22 6-44 0z" fill="#d93a2b"/>`,
+  fox: `<path d="M12 8l30 22-24 24zM88 8L58 30l24 24z" fill="#f5792a"/><path d="M19 19l14 12-11 11zM81 19L67 31l11 11z" fill="#20365c"/>
+    <path d="M50 24c30 0 38 20 36 32L50 94 14 56c-2-12 6-32 36-32z" fill="#f5792a"/><path d="M14 56q22 0 36 20 14-20 36-20L50 94z" fill="#fff"/>
+    ${eyes(50, 34, 66)}<ellipse cx="50" cy="87" rx="7" ry="6" fill="#20365c"/>`,
+  chicken: `<path d="M36 22q-4-14 7-12 4-12 11-1 12-4 9 13z" fill="#d93a2b"/><ellipse cx="50" cy="58" rx="36" ry="38" fill="#fff" stroke="#20365c" stroke-width="3"/>
+    <path d="M15 58q-12 16 8 24zM85 58q12 16-8 24z" fill="#ffe7a8" stroke="#20365c" stroke-width="3"/>${eyes(48)}
+    <path d="M40 57h20L50 69z" fill="#ffa726"/><path d="M45 69q5 14 10 0z" fill="#d93a2b"/>`,
+  grain: `<g stroke="#d99a16" stroke-width="4" stroke-linecap="round"><path d="M38 34L30 10M50 32V5M62 34l8-24"/></g>
+    <g fill="#ffd02e"><ellipse cx="30" cy="13" rx="6" ry="11"/><ellipse cx="50" cy="11" rx="6" ry="11"/><ellipse cx="70" cy="13" rx="6" ry="11"/></g>
+    <path d="M26 36h48q22 34 10 56-34 8-68 0-12-22 10-56z" fill="#d9a066"/><path d="M26 32h48v10H26z" fill="#a86f3c"/>
+    <circle cx="50" cy="68" r="17" fill="#fff3d6"/><path d="M50 79V60M50 70l-8-7M50 70l8-7" stroke="#d99a16" stroke-width="4" stroke-linecap="round"/>`,
+  dog: `<ellipse cx="50" cy="54" rx="34" ry="36" fill="#c98b55"/><ellipse cx="16" cy="50" rx="12" ry="27" fill="#7b4a28"/><ellipse cx="84" cy="50" rx="12" ry="27" fill="#7b4a28"/>
+    <ellipse cx="50" cy="70" rx="21" ry="18" fill="#fff0dc"/>${eyes(46)}<ellipse cx="50" cy="62" rx="8" ry="6" fill="#20365c"/>
+    <path d="M44 75h12v8q-6 9-12 0z" fill="#ff7d8c"/>`,
+  cat: `<path d="M16 8l28 20-26 22zM84 8L56 28l26 22z" fill="#8d7be0"/><ellipse cx="50" cy="56" rx="37" ry="34" fill="#8d7be0"/>
+    <path d="M50 24v14M38 27v9M62 27v9" stroke="#5f4db8" stroke-width="5" stroke-linecap="round"/>${eyes(53, 35, 65)}
+    <path d="M45 62h10l-5 6z" fill="#ff9db0"/>${smile(70)}<path d="M4 60l20 4M4 74l20-3M96 60l-20 4M96 74l-20-3" stroke="#20365c" stroke-width="2.500"/>`,
+  mouse: `<g fill="#aeb9c9"><circle cx="21" cy="28" r="20"/><circle cx="79" cy="28" r="20"/></g><g fill="#ffb8c4"><circle cx="21" cy="28" r="12"/><circle cx="79" cy="28" r="12"/></g>
+    <path d="M50 24c26 0 34 20 30 36-4 18-18 32-30 32S24 78 20 60c-4-16 4-36 30-36z" fill="#c4cedb"/>${eyes(54)}
+    <circle cx="50" cy="78" r="6" fill="#ff7d8c"/><path d="M14 72l22 3M86 72l-22 3" stroke="#20365c" stroke-width="2.500"/>`,
+  cheese: `<path d="M6 52L70 18q22 8 24 34z" fill="#ffe27a"/><path d="M6 52h88v36H6z" fill="#ffc928"/>
+    <g fill="#e8a20c"><circle cx="26" cy="68" r="8"/><circle cx="54" cy="76" r="6"/><circle cx="76" cy="65" r="9"/><ellipse cx="66" cy="38" rx="8" ry="5"/></g>`
+};
+const pic = id => `<svg viewBox="0 0 100 100" aria-hidden="true">${ART[id]}</svg>`;
+
+/* ---------- Levels. fights: [chaser, chased, what happened] ---------- */
+const LEVELS = [
+  { name: "Two friends", seats: 1, items: ["fox", "chicken"],
+    story: "The farmer needs to get the fox and the chicken home. The boat fits the farmer and one friend.",
+    fights: [["fox", "chicken", "The fox chased the chicken all around the field!"]],
+    why: "The farmer took one friend at a time, so the fox and the chicken were never alone together. Going back with an empty boat is part of the plan!" },
+  { name: "The classic", seats: 1, items: ["fox", "chicken", "grain"],
+    story: "Now there's a sack of grain too. The boat still fits the farmer and just one more.",
+    fights: [["fox", "chicken", "The fox chased the chicken all around the field!"],
+             ["chicken", "grain", "The chicken gobbled up all the grain!"]],
+    why: "The chicken is the tricky one, because it causes trouble with both of the others. The big secret is that you can bring someone BACK across the river. Going backward helped you go forward!" },
+  { name: "Big boat", seats: 2, items: ["dog", "cat", "mouse", "cheese"],
+    story: "Four to carry, but this bigger boat fits the farmer and up to two more.",
+    fights: [["dog", "cat", "The dog chased the cat up a tree!"],
+             ["dog", "mouse", "The dog chased the mouse under the barn!"],
+             ["cat", "mouse", "The cat chased the mouse into a hole!"],
+             ["mouse", "cheese", "The mouse nibbled up all the cheese!"]],
+    why: "Before each trip, you had to look at who was staying behind. The cheese can safely wait with the dog or the cat, but the dog, the cat and the mouse all need to be kept apart." }
+];
+
+/* ---------- Puzzle logic. A state is {farmer: 0|1, at: {id: 0|1}} ---------- */
+const troubleOn = (lv, at, side) => lv.fights.find(([a, b]) => at[a] === side && at[b] === side);
+const isWin = (lv, st) => st.farmer === 1 && lv.items.every(i => st.at[i] === 1);
+function cross(st, load) {
+  const at = { ...st.at };
+  load.forEach(i => at[i] = 1 - st.farmer);
+  return { farmer: 1 - st.farmer, at };
+}
+function solve(lv, start) {            // shortest list of boat loads (breadth-first search)
+  const key = s => s.farmer + lv.items.map(i => s.at[i]).join("");
+  const seen = new Set([key(start)]), queue = [[start, []]];
+  while (queue.length) {
+    const [st, path] = queue.shift();
+    if (isWin(lv, st)) return path;
+    const here = lv.items.filter(i => st.at[i] === st.farmer);
+    const loads = [[], ...here.map(i => [i])];
+    if (lv.seats > 1) here.forEach((a, i) => here.slice(i + 1).forEach(b => loads.push([a, b])));
+    for (const load of loads) {
+      const next = cross(st, load);
+      if (seen.has(key(next)) || troubleOn(lv, next.at, st.farmer)) continue;
+      seen.add(key(next)); queue.push([next, [...path, load]]);
+    }
+  }
+  return null;
+}
+
+/* ---------- Game ---------- */
+const $ = id => document.getElementById(id);
+const stage = $("stage"), boat = $("boat"), dlg = $("dlg");
+const calm = matchMedia("(prefers-reduced-motion: reduce)").matches;
+const wait = ms => new Promise(r => setTimeout(r, calm ? Math.min(ms, 250) : ms));
+const names = ids => ids.map(i => "the " + i).join(" and ");
+let lvl = 0, L, st, load, history, busy, tokens = {}, best, done = new Set(), soundOn = false, audio, onMain, onAlt;
+try { done = new Set(JSON.parse(localStorage.getItem("river-done") || "[]")); } catch {}
+
+function beep(...notes) {
+  if (!soundOn) return;
+  audio ??= new AudioContext();
+  notes.forEach((f, i) => {
+    const o = audio.createOscillator(), g = audio.createGain(), t = audio.currentTime + i * .13;
+    o.type = "triangle"; o.frequency.value = f;
+    g.gain.setValueAtTime(.15, t); g.gain.exponentialRampToValueAtTime(.001, t + .22);
+    o.connect(g).connect(audio.destination); o.start(t); o.stop(t + .23);
+  });
+}
+
+function startLevel(n) {
+  lvl = n; L = LEVELS[n];
+  Object.values(tokens).forEach(t => t.remove());
+  document.querySelectorAll(".bit").forEach(b => b.remove());
+  tokens = {};
+  for (const id of ["farmer", ...L.items]) {
+    const el = document.createElement(id === "farmer" ? "div" : "button");
+    el.className = "token"; el.innerHTML = pic(id) + `<span>${id}</span>`;
+    if (id !== "farmer") el.onclick = () => tap(id);
+    stage.append(el); tokens[id] = el;
+  }
+  st = { farmer: 0, at: Object.fromEntries(L.items.map(i => [i, 0])) };
+  load = []; history = []; busy = false;
+  best = solve(L, st).length;
+  $("story").textContent = L.story;
+  $("rules").innerHTML = L.fights.map(([a, b]) => `<li>${pic(a)}${pic(b)}<span>Don't leave the ${a} and the ${b} alone!</span></li>`).join("");
+  $("levels").innerHTML = "";
+  LEVELS.forEach((l, i) => {
+    const b = document.createElement("button");
+    b.textContent = `${i + 1}. ${l.name}${done.has(i) ? " ★" : ""}`;
+    b.setAttribute("aria-pressed", i === n);
+    b.onclick = () => { if (!busy) { startLevel(i); $("levels").children[i].focus(); } };
+    $("levels").append(b);
+  });
+  say(`Tap ${L.seats > 1 ? "up to two friends" : "a friend"} to hop in the boat, then press "Row across!"`);
+  draw(0);
+}
+
+const say = t => $("say").textContent = t;
+const clearHint = () => Object.values(tokens).forEach(t => t.classList.remove("hint", "trouble"));
+
+function draw(dur = 350) {
+  stage.style.setProperty("--dur", dur + "ms");
+  const W = stage.clientWidth, H = stage.clientHeight, bank = W * .25;
+  const s = Math.min(bank / 2 - 3, H * .2, 104);
+  stage.style.setProperty("--s", s + "px");
+  const bw = s * ((L.seats + 1) * .92 + .5), bh = s * .55, by = H * .72;
+  const bx = st.farmer ? W * .735 - bw : W * .265;
+  boat.style.width = bw + "px"; boat.style.height = bh + "px";
+  const put = (el, x, y) => el.style.transform = `translate(${x}px, ${y}px)`;
+  put(boat, bx, by);
+  const seat = i => [bx + s * (.25 + i * .92), by - s * .82];
+  put(tokens.farmer, ...seat(0)); tokens.farmer.classList.add("aboard");
+  L.items.forEach((id, i) => {
+    const el = tokens[id], n = load.indexOf(id), side = st.at[id];
+    el.classList.toggle("aboard", n >= 0);
+    el.classList.toggle("away", side !== st.farmer);
+    el.setAttribute("aria-label", `${id}, ${n >= 0 ? "in the boat" : side ? "at home" : "at the start"}`);
+    if (n >= 0) put(el, ...seat(n + 1));
+    else {
+      const x0 = (side ? W - bank : 0) + (bank - 2 * s) / 2;
+      put(el, x0 + (i % 2) * s, H * .37 + Math.floor(i / 2) * s * 1.32);
+    }
+  });
+  $("go").textContent = st.farmer ? "Row back!" : "Row across!";
+  $("trips").textContent = `Trips: ${history.length}`;
+  $("undo").disabled = busy || !history.length;
+  $("go").disabled = $("hint").disabled = $("reset").disabled = busy;
+}
+
+function tap(id) {
+  if (busy) return;
+  clearHint();
+  if (load.includes(id)) { load = load.filter(i => i !== id); say(`The ${id} hopped out.`); beep(330); }
+  else if (st.at[id] !== st.farmer) return say(`The ${id} is on the other side. The boat has to go there first.`);
+  else if (load.length >= L.seats) {
+    if (L.seats > 1) return say("The boat is full! Tap someone in the boat to let them out.");
+    load = [id]; say(`Swapped! Now the ${id} is in the boat.`); beep(440);
+  } else { load.push(id); say(`The ${id} hopped in!`); beep(440); }
+  draw();
+}
+
+async function row() {
+  if (busy) return;
+  busy = true; clearHint();
+  const from = st.farmer, before = st, cargo = load;
+  st = cross(st, cargo);
+  history.push(before);
+  say(`The farmer is rowing ${cargo.length ? "with " + names(cargo) : "alone"}...`);
+  beep(262, 294);
+  draw(1400);
+  const bad = troubleOn(L, st.at, from);
+  if (bad) {
+    await wait(700);
+    tokens[bad[0]].classList.add("trouble"); tokens[bad[1]].classList.add("trouble");
+    beep(220, 185, 147);
+    await wait(1200);
+    return oops(bad);
+  }
+  await wait(1450);
+  load = []; busy = false;
+  if (isWin(L, st)) { busy = true; draw(); return win(); }
+  draw();
+  const onSide = L.items.filter(i => st.at[i] === st.farmer);
+  say(st.farmer ? `Made it! ${onSide.length ? "You can bring someone back, or row back alone." : "Now row back."}` : "Back at the start. Who goes next?");
+}
+
+function undo() {
+  if (!history.length) return;
+  st = history.pop(); load = []; busy = false; clearHint(); draw();
+  say("Back one trip. Who should ride this time?");
+}
+
+function hint() {
+  if (busy) return;
+  clearHint();
+  const next = solve(L, st)[0];
+  if (!next.length) return say(load.length ? "Hint: try rowing with nobody else in the boat." : "Hint: the farmer can row alone this time.");
+  next.forEach(i => tokens[i].classList.add("hint"));
+  say(`Hint: try taking ${names(next)}${st.farmer ? " back" : ""}.`);
+}
+
+function show(kind, { pics, title, text, why, main, alt }) {
+  dlg.className = kind;
+  $("pics").innerHTML = pics.map(pic).join("");
+  $("dTitle").textContent = title; $("dText").textContent = text; $("why").textContent = why;
+  $("dMain").textContent = main[0]; onMain = main[1];
+  $("dAlt").textContent = alt[0]; onAlt = alt[1];
+  dlg.showModal();
+}
+
+function oops([a, b, what]) {
+  show("oops", { pics: [a, b], title: "Uh-oh!", text: what,
+    why: `When the farmer rowed away, the ${a} and the ${b} were left alone together. Before you row, look at who is staying behind.`,
+    main: ["Try that trip again", undo], alt: ["Start over", () => startLevel(lvl)] });
+}
+
+function win() {
+  done.add(lvl);
+  try { localStorage.setItem("river-done", JSON.stringify([...done])); } catch {}
+  const n = history.length, last = lvl === LEVELS.length - 1;
+  beep(523, 659, 784, 1047);
+  const colors = ["#ffd02e", "#f2603f", "#8d7be0", "#ff7d8c", "#ffffff"];
+  for (let i = 0; i < 50; i++) {
+    const b = document.createElement("i");
+    b.className = "bit"; b.style.left = Math.random() * 100 + "%";
+    b.style.background = colors[i % 5]; b.style.animationDelay = Math.random() * .8 + "s";
+    stage.append(b);
+  }
+  $("levels").children[lvl].textContent = `${lvl + 1}. ${L.name} ★`;
+  say("Everyone is home!");
+  setTimeout(() => show("win", { pics: ["farmer", ...L.items].slice(0, 4), title: "Everyone is home!",
+    text: n === best ? `You did it in ${n} trips. That's the fewest possible!` : `You did it in ${n} trips. Can you find a way to do it in ${best}?`,
+    why: L.why,
+    main: last ? ["Play from level 1", () => startLevel(0)] : ["Next level", () => startLevel(lvl + 1)],
+    alt: ["Play again", () => startLevel(lvl)] }), calm ? 100 : 1300);
+}
+
+$("go").onclick = row; $("hint").onclick = hint; $("undo").onclick = () => { if (!busy) undo(); };
+$("reset").onclick = () => { if (!busy) startLevel(lvl); };
+$("sound").onclick = () => {
+  soundOn = !soundOn; $("sound").textContent = "Sound: " + (soundOn ? "on" : "off");
+  $("sound").setAttribute("aria-pressed", soundOn); beep(523, 659);
+};
+$("dMain").onclick = () => { dlg.close(); onMain(); };
+$("dAlt").onclick = () => { dlg.close(); onAlt(); };
+dlg.addEventListener("cancel", e => { e.preventDefault(); dlg.close(); dlg.className === "oops" ? undo() : onAlt(); });
+new ResizeObserver(() => draw(0)).observe(stage);
+startLevel(0);
+</script>
+</body>
+</html>
